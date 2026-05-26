@@ -1,0 +1,98 @@
+package com.example.imeiconverter
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
+import android.text.TextWatcher
+import android.widget.Button
+import android.widget.EditText
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import java.math.BigInteger
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var etImei: EditText
+    private lateinit var tvHexResult: TextView
+    private lateinit var tvDecimalLabel: TextView
+    private lateinit var btnConvert: Button
+    private lateinit var btnClear: Button
+    private lateinit var btnCopy: Button
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        etImei        = findViewById(R.id.etImei)
+        tvHexResult   = findViewById(R.id.tvHexResult)
+        tvDecimalLabel = findViewById(R.id.tvDecimalLabel)
+        btnConvert    = findViewById(R.id.btnConvert)
+        btnClear      = findViewById(R.id.btnClear)
+        btnCopy       = findViewById(R.id.btnCopy)
+
+        // Limit input to 15 digits
+        etImei.filters = arrayOf(InputFilter.LengthFilter(15))
+
+        // Live character counter + enable button when 15 digits entered
+        etImei.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val len = s?.length ?: 0
+                etImei.hint = "Enter 15-digit IMEI  (${len}/15)"
+                btnConvert.isEnabled = len == 15
+            }
+        })
+
+        btnConvert.setOnClickListener { convertImei() }
+
+        btnClear.setOnClickListener {
+            etImei.text.clear()
+            tvHexResult.text   = "—"
+            tvDecimalLabel.text = ""
+            btnCopy.isEnabled  = false
+        }
+
+        btnCopy.setOnClickListener {
+            val hex = tvHexResult.text.toString()
+            if (hex.isNotBlank() && hex != "—") {
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("HEX", hex))
+                Toast.makeText(this, "Copied to clipboard!", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnCopy.isEnabled  = false
+        btnConvert.isEnabled = false
+    }
+
+    private fun convertImei() {
+        val imei = etImei.text.toString().trim()
+
+        if (imei.length != 15) {
+            Toast.makeText(this, "Please enter exactly 15 digits.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        if (!imei.all { it.isDigit() }) {
+            Toast.makeText(this, "IMEI must contain digits only.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        try {
+            val decimal = BigInteger(imei)
+            val hex     = decimal.toString(16).uppercase()
+
+            tvHexResult.text    = "0x$hex"
+            tvDecimalLabel.text = "Decimal: $imei"
+            btnCopy.isEnabled   = true
+
+        } catch (e: NumberFormatException) {
+            Toast.makeText(this, "Invalid IMEI number.", Toast.LENGTH_SHORT).show()
+        }
+    }
+}
